@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mobil Sihirli Kalp</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-touch-callout: none; /* Telefonda uzun basınca menü açılmasını engeller */
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000000;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="mobileCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('mobileCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width = canvas.width = window.innerWidth;
+        let height = canvas.height = window.innerHeight;
+
+        // Telefon için parmak takibi ayarları
+        let touch = { x: width / 2, y: height / 2, radius: 60 };
+
+        // Telefon dokunma olayları (Touch Events)
+        window.addEventListener('touchstart', (e) => {
+            touch.x = e.touches[0].clientX;
+            touch.y = e.touches[0].clientY;
+        }, { passive: true });
+
+        window.addEventListener('touchmove', (e) => {
+            touch.x = e.touches[0].clientX;
+            touch.y = e.touches[0].clientY;
+        }, { passive: true });
+
+        window.addEventListener('touchend', () => {
+            // Parmak çekilince yavaşça merkeze dönsün
+            touch.x = width / 2;
+            touch.y = height / 2;
+        });
+
+        window.addEventListener('resize', () => {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            init();
+        });
+
+        // Kalp Geometrisi
+        function getHeartPoint(t) {
+            return {
+                x: 15 * Math.pow(Math.sin(t), 3),
+                y: -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t))
+            };
+        }
+
+        let particles = [];
+        const particleCount = 400; // Telefon ekranlarında kasmaması için optimize edilmiş sayı
+
+        class Particle {
+            constructor(targetX, targetY) {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.targetX = targetX;
+                this.targetY = targetY;
+                this.size = Math.random() * 2 + 1; // Mobilde net görünmesi için biraz büyütüldü
+                this.vx = 0;
+                this.vy = 0;
+                this.speed = 0.04 + Math.random() * 0.04;
+                this.friction = 0.9;
+                this.hue = Math.random() * 30 + 330; // Neon pembe tonları
+            }
+
+            update() {
+                // Kalp formuna doğru çekim
+                let dx = this.targetX - this.x;
+                let dy = this.targetY - this.y;
+                this.vx += dx * this.speed;
+                this.vy += dy * this.speed;
+
+                // Parmağın itme gücü
+                let tdx = this.x - touch.x;
+                let tdy = this.y - touch.y;
+                let distance = Math.sqrt(tdx * tdx + tdy * tdy);
+                if (distance < touch.radius) {
+                    let force = (touch.radius - distance) / touch.radius;
+                    this.vx += (tdx / distance) * force * 6;
+                    this.vy += (tdy / distance) * force * 6;
+                }
+
+                this.vx *= this.friction;
+                this.vy *= this.friction;
+                this.x += this.vx;
+                this.y += this.vy;
+            }
+
+            draw() {
+                ctx.fillStyle = `hsla(${this.hue}, 100%, 65%, 0.9)`;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function init() {
+            particles = [];
+            // Telefonun dikey ekranına uygun ölçeklendirme
+            const scale = Math.min(width, height) / 26; 
+            
+            for (let i = 0; i < particleCount; i++) {
+                let t = (i / particleCount) * Math.PI * 2;
+                let point = getHeartPoint(t);
+                
+                let tx = width / 2 + point.x * scale;
+                let ty = height / 2 + point.y * scale - 20;
+                
+                particles.push(new Particle(tx, ty));
+            }
+        }
+
+        function animate() {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.2)'; // Akışkan iz efekti
+            ctx.fillRect(0, 0, width, height);
+
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+
+            requestAnimationFrame(animate);
+        }
+
+        init();
+        animate();
+    </script>
+</body>
+</html>
